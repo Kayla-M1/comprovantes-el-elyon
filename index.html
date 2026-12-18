@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Comprovantes El Elyon</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#e8751a">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20192%20192%27%3E%3Crect%20width%3D%27192%27%20height%3D%27192%27%20fill%3D%27%23e8751a%27/%3E%3Crect%20x%3D%2734%27%20y%3D%2762%27%20width%3D%27124%27%20height%3D%2784%27%20rx%3D%2714%27%20fill%3D%27white%27/%3E%3Crect%20x%3D%2770%27%20y%3D%2746%27%20width%3D%2752%27%20height%3D%2724%27%20rx%3D%278%27%20fill%3D%27white%27/%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27106%27%20r%3D%2730%27%20fill%3D%27%23e8751a%27/%3E%3Ccircle%20cx%3D%2796%27%20cy%3D%27106%27%20r%3D%2718%27%20fill%3D%27white%27/%3E%3C/svg%3E">
+
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,Roboto,Arial,sans-serif;background:#fff7f0;color:#2b2b2b;min-height:100vh}
+header{background:#e8751a;color:#fff;padding:18px 16px;text-align:center}
+header h1{margin:0;font-size:20px}header p{margin:4px 0 0;font-size:13px;opacity:.9}
+main{padding:16px;max-width:480px;margin:0 auto}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:20px 12px;font-size:19px;font-weight:600;margin:12px 0;color:#fff;background:#e8751a}
+.btn.sec{background:#fff;color:#e8751a;border:2px solid #e8751a}
+.btn:disabled{opacity:.5}
+input[type=tel]{width:100%;font-size:28px;text-align:center;letter-spacing:12px;padding:14px;border:2px solid #e8751a;border-radius:12px}
+.card{background:#fff;border-radius:12px;padding:12px 14px;margin:10px 0;box-shadow:0 1px 4px rgba(0,0,0,.12);font-size:15px}
+.ok{border-left:6px solid #2e9e4f}.aviso{border-left:6px solid #e0a800}.erro{border-left:6px solid #d33}
+.pequeno{font-size:13px;color:#666}
+.oculto{display:none}
+</style></head><body>
+<header><h1>Comprovantes El Elyon</h1><p>Tire a foto e envie. O resto é automático.</p></header>
+<main>
+<div id="telaPin" class="oculto">
+  <p style="text-align:center">Digite o PIN para entrar</p>
+  <input id="pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off">
+  <button class="btn" id="entrar">Entrar</button>
+  <p id="pinMsg" class="pequeno" style="text-align:center;color:#d33"></p>
+</div>
+<div id="telaApp" class="oculto">
+  <button class="btn" id="bFoto">📸 Tirar foto</button>
+  <button class="btn sec" id="bGaleria">🖼️ Escolher da galeria</button>
+  <input id="fFoto" type="file" accept="image/*" capture="environment" class="oculto">
+  <input id="fGaleria" type="file" accept="image/*" multiple class="oculto">
+  <div id="lista"></div>
+  <p class="pequeno" style="text-align:center">Depois de enviar, o gasto já aparece na planilha.</p>
+</div>
+</main>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbwz_RqvWfvwCdCmuNd5LHUddMISQn8jzeefti4A0-LZa4KSM3hM3OyA7CP0Ubf5UtqaZw/exec';
+var PIN = '';
+function chamar(corpo, ok, falha){
+  fetch(API, {method:'POST', body: JSON.stringify(corpo)})
+    .then(function(r){ return r.json(); }).then(ok).catch(falha);
+}
+try { PIN = localStorage.getItem('pinElElyon') || ''; } catch (e) {}
+
+function el(id){ return document.getElementById(id); }
+function mostrar(tela){ el('telaPin').className = tela==='pin' ? '' : 'oculto'; el('telaApp').className = tela==='app' ? '' : 'oculto'; }
+function dinheiro(v){ if (v === null || v === '' || v === undefined) return 'sem valor'; var n = Number(v); return isNaN(n) ? 'sem valor' : 'R$ ' + n.toFixed(2).replace('.', ','); }
+
+function iniciar(){
+  if (!PIN) { mostrar('pin'); return; }
+  mostrar('app');
+}
+
+el('entrar').onclick = function(){
+  var p = el('pin').value.trim();
+  if (p.length < 4) { el('pinMsg').textContent = 'Digite os 4 números.'; return; }
+  el('entrar').disabled = true; el('pinMsg').textContent = 'Conferindo...';
+  chamar({acao:'validar', pin:p}, function(r){
+    el('entrar').disabled = false;
+    if (r.ok) {
+      PIN = p;
+      try { localStorage.setItem('pinElElyon', p); } catch (e) {}
+      el('pinMsg').textContent = ''; mostrar('app');
+    } else { el('pinMsg').textContent = r.msg; }
+  }, function(){
+    el('entrar').disabled = false; el('pinMsg').textContent = 'Sem conexão. Tente de novo.';
+  });
+};
+
+el('bFoto').onclick = function(){ el('fFoto').click(); };
+el('bGaleria').onclick = function(){ el('fGaleria').click(); };
+el('fFoto').onchange = function(){ enviarTodos(this); };
+el('fGaleria').onchange = function(){ enviarTodos(this); };
+
+function reduzir(arquivo, cb){
+  var url = URL.createObjectURL(arquivo);
+  var img = new Image();
+  img.onload = function(){
+    var max = 1800, w = img.width, h = img.height;
+    if (Math.max(w,h) > max) { var f = max / Math.max(w,h); w = Math.round(w*f); h = Math.round(h*f); }
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    var data = c.toDataURL('image/jpeg', 0.85);
+    URL.revokeObjectURL(url);
+    cb(data.split(',')[1]);
+  };
+  img.onerror = function(){ cb(null); };
+  img.src = url;
+}
+
+function cartao(classe, texto){
+  var d = document.createElement('div'); d.className = 'card ' + classe; d.innerHTML = texto;
+  el('lista').insertBefore(d, el('lista').firstChild); return d;
+}
+
+function enviarTodos(input){
+  var arquivos = Array.prototype.slice.call(input.files || []);
+  input.value = '';
+  var i = 0;
+  function proximo(){
+    if (i >= arquivos.length) { el('bFoto').disabled = false; el('bGaleria').disabled = false; return; }
+    var arq = arquivos[i++];
+    el('bFoto').disabled = true; el('bGaleria').disabled = true;
+    var c = cartao('', '⏳ Enviando e lendo o comprovante...');
+    reduzir(arq, function(b64){
+      if (!b64) { c.className = 'card erro'; c.textContent = '❌ Não consegui abrir essa imagem.'; proximo(); return; }
+      chamar({acao:'enviar', pin:PIN, nome:(arq.name || 'foto.jpg'), b64:b64}, function(r){
+        if (r.pin) {
+          try { localStorage.removeItem('pinElElyon'); } catch (e) {}
+          PIN = ''; c.className = 'card erro'; c.textContent = '🔒 ' + r.msg; mostrar('pin'); return;
+        }
+        if (!r.ok) { c.className = 'card erro'; c.textContent = '❌ ' + r.msg; }
+        else if (!r.lido) { c.className = 'card aviso'; c.textContent = '📨 ' + r.msg; }
+        else {
+          var linha = '✅ <b>' + dinheiro(r.valor) + '</b> · ' + (r.quem || 'sem nome') + '<br><span class="pequeno">' + (r.categoria || 'sem categoria') + ' · ' + (r.data || 'sem data') + '</span>';
+          if (r.confianca && r.confianca !== 'alta') { linha += '<br>⚠️ Confira esse na planilha.'; c.className = 'card aviso'; }
+          else { c.className = 'card ok'; }
+          c.innerHTML = linha;
+        }
+        proximo();
+      }, function(){
+        c.className = 'card erro'; c.textContent = '❌ Falhou o envio. Verifique a internet e tente de novo.'; proximo();
+      });
+    });
+  }
+  proximo();
+}
+
+iniciar();
+</script></body></html>
